@@ -1,17 +1,30 @@
 import { useEffect, useState } from 'react'
 import { defaultPieces } from 'react-chessboard'
 import type { PieceSymbol } from 'chess.js'
-import { findVariation, loadProgress, OPENING_PARTS, openingCourse, saveDone, THEME_PARTS, themeCourse, type Course, type Drill, type Progress, type Puzzle } from './course'
+import type { Checkup } from './checkup'
+import type { GameSummary } from './chesscom'
+import { findVariation, loadFixed, loadProgress, OPENING_PARTS, openingCourse, saveDone, saveFixed, THEME_PARTS, themeCourse, type Course, type Drill, type Progress, type Puzzle } from './course'
 import { openings } from './openingLessons'
+import { Plan } from './Plan'
+import { mistakesFor } from './profile'
 import { themes, type Category } from './themes'
 import { Trainer } from './Trainer'
 
-const GROUPS = ['Openings', 'Gambits', 'Mate in 1–4', 'Tactics', 'Mate patterns', 'Attacking', 'Endgames'] as const
+const GROUPS = ['For you', 'Openings', 'Gambits', 'Mate in 1–4', 'Tactics', 'Mate patterns', 'Attacking', 'Endgames'] as const
 type Group = (typeof GROUPS)[number]
 
-/** `open` is a theme id, an opening id, or "opening/variation". */
-export function Lessons({ open, onOpen }: { open: string | null; onOpen: (id: string | null) => void }) {
-  const [group, setGroup] = useState<Group>('Openings')
+type Props = {
+  /** A theme id, an opening id, or "opening/variation". */
+  open: string | null
+  onOpen: (id: string | null) => void
+  games: GameSummary[] | null
+  checkup: Checkup
+  onFindGames: () => void
+}
+
+export function Lessons({ open, onOpen, games, checkup, onFindGames }: Props) {
+  const [group, setGroup] = useState<Group>('For you')
+  const [fixed, setFixed] = useState(loadFixed)
   const [progress, setProgress] = useState<Progress>(loadProgress)
   const [puzzles, setPuzzles] = useState<Record<string, Puzzle[]>>()
   const [error, setError] = useState('')
@@ -32,8 +45,10 @@ export function Lessons({ open, onOpen }: { open: string | null; onOpen: (id: st
   const count = (id: string) => progress[id]?.length ?? 0
 
   if (theme) {
+    // Mistakes you haven't put right yet come first.
+    const own = mistakesFor(checkup.reports, theme.id).sort((a, b) => Number(fixed.includes(a.key)) - Number(fixed.includes(b.key)))
     if (!puzzles) return <p className={error ? 'error' : ''}>{error || 'Loading…'}</p>
-    return <CourseView key={theme.id} course={themeCourse(theme, puzzles[theme.id])} done={progress[theme.id] ?? []} onFinish={finish} onBack={() => { setGroup(theme.category); onOpen(null) }} />
+    return <CourseView key={theme.id} course={themeCourse(theme, puzzles[theme.id], own)} done={progress[theme.id] ?? []} onFinish={finish} onFixed={(key) => setFixed((f) => saveFixed(f, key))} onBack={() => onOpen(null)} />
   }
   if (variation) {
     const { opening: o, variation: v } = variation
@@ -74,7 +89,9 @@ export function Lessons({ open, onOpen }: { open: string | null; onOpen: (id: st
           <button key={g} className={g === group ? 'on' : ''} aria-pressed={g === group} onClick={() => setGroup(g)}>{g}</button>
         ))}
       </div>
-      {group === 'Gambits' ? (
+      {group === 'For you' ? (
+        <Plan games={games} checkup={checkup} fixed={fixed} onOpen={onOpen} onFindGames={onFindGames} />
+      ) : group === 'Gambits' ? (
         <ul className="lines">{openings.flatMap((o) => o.variations.filter((v) => v.gambit).map((v) => line(o, v, true)))}</ul>
       ) : (
         <ul className="tiles">
@@ -121,9 +138,16 @@ function Bar({ value, max }: { value: number; max: number }) {
   )
 }
 
-function CourseView({ course, done, onFinish, onBack }: { course: Course; done: number[]; onFinish: (id: string, part: number) => void; onBack: () => void }) {
-  const firstOpen = course.parts.findIndex((_, i) => !done.includes(i))
-  const [part, setPart] = useState(Math.max(0, firstOpen))
+type CourseProps = { course: Course; done: number[]; onFinish: (id: string, part: number) => void; onFixed?: (key: string) => void; onBack: () => void }
+
+function CourseView({ course: latest, done, onFinish, onFixed, onBack }: CourseProps) {
+  const [course, setCourse] = useState(latest) // the drills must not shift while someone is working on them
+  const own = course.parts.findIndex((p) => p.own)
+  // Your own games come right after the introduction.
+  const order = course.parts.map((_, i) => i).filter((i) => i !== own)
+  if (own >= 0) order.splice(1, 0, own)
+  const firstOpen = order.find((i) => i !== own && !done.includes(i)) ?? 0
+  const [part, setPart] = useState(firstOpen === 1 && own >= 0 ? own : firstOpen)
   const [run, setRun] = useState(0) // changes when a part is restarted
   // Drills that needed help come back once at the end of the part.
   const [again, setAgain] = useState<Drill[]>([])
@@ -132,8 +156,10 @@ function CourseView({ course, done, onFinish, onBack }: { course: Course; done: 
   const base = course.parts[part].drills
   const queue = [...base, ...again]
   const drill = queue[at] as Drill | undefined
+  const after = order[order.indexOf(part) + 1] as number | undefined
 
   function start(n: number) {
+    setCourse(latest)
     setPart(n)
     setAt(0)
     setAgain([])
@@ -141,8 +167,10 @@ function CourseView({ course, done, onFinish, onBack }: { course: Course; done: 
     window.scrollTo(0, 0)
   }
   function next(missed: boolean) {
+    const { key } = queue[at]
+    if (key && !missed) onFixed?.(key)
     if (missed && at < base.length) setAgain([...again, { ...queue[at], prompt: `Once more. ${queue[at].prompt}` }])
-    else if (at + 1 === queue.length) onFinish(course.id, part)
+    else if (at + 1 === queue.length && part !== own) onFinish(course.id, part)
     setAt(at + 1)
   }
 
@@ -153,9 +181,9 @@ function CourseView({ course, done, onFinish, onBack }: { course: Course; done: 
         <strong>{course.name}</strong>
       </div>
       <div className="chips parts" role="group" aria-label="Parts of this lesson">
-        {course.parts.map((p, i) => (
-          <button key={p.name} className={i === part ? 'on' : ''} aria-pressed={i === part} onClick={() => start(i)}>
-            {done.includes(i) ? '✓ ' : ''}{p.name}
+        {order.map((i) => (
+          <button key={i} className={i === part ? 'on' : ''} aria-pressed={i === part} onClick={() => start(i)}>
+            {done.includes(i) ? '✓ ' : ''}{course.parts[i].name}
           </button>
         ))}
       </div>
@@ -173,8 +201,8 @@ function CourseView({ course, done, onFinish, onBack }: { course: Course; done: 
           <p>{again.length ? `You practised ${again.length === 1 ? 'one position' : `${again.length} positions`} again. That’s what makes it stick.` : base.length > 1 ? 'All correct on the first try.' : 'Nicely done.'}</p>
           <div className="actions">
             <button onClick={() => start(part)}>Repeat</button>
-            {part + 1 < course.parts.length ? (
-              <button className="primary" onClick={() => start(part + 1)}>Next: {course.parts[part + 1].name}</button>
+            {after !== undefined ? (
+              <button className="primary" onClick={() => start(after)}>Next: {course.parts[after].name}</button>
             ) : (
               <button className="primary" onClick={onBack}>Pick another lesson</button>
             )}

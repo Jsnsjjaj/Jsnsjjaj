@@ -31,6 +31,9 @@ export function terminalEval(fen: string): { win: number; pv: string[] } | null 
 }
 
 let shared: Engine | undefined
+export type Effort = { depth: number; lines: number }
+const REVIEW: Effort = { depth: 14, lines: 2 }
+
 /** One engine for the whole app. After a failure, the next call starts a fresh one. */
 export async function analyse(fen: string): Promise<Eval> {
   try {
@@ -41,7 +44,7 @@ export async function analyse(fen: string): Promise<Eval> {
   }
 }
 
-class Engine {
+export class Engine {
   private worker = new Worker(`${import.meta.env.BASE_URL}engine/stockfish-19-lite-single.js`)
   private queue: Promise<unknown>
   private fail!: (e: Error) => void
@@ -50,7 +53,13 @@ class Engine {
   constructor() {
     this.failed.catch(() => {})
     this.worker.onerror = () => this.fail(new Error('The chess engine could not start in this browser.'))
-    this.queue = this.command('uci', 'uciok').then(() => this.worker.postMessage('setoption name MultiPV value 2'))
+    this.queue = this.command('uci', 'uciok')
+  }
+
+  /** Stop the engine for good. Unfinished requests fail. */
+  close() {
+    this.worker.terminate()
+    this.fail(new Error('Stopped.'))
   }
 
   /** Send a command and collect output until a line starts with `until`. */
@@ -67,13 +76,14 @@ class Engine {
   }
 
   /** Requests run one at a time, in order. */
-  analyse(fen: string): Promise<Eval> {
+  analyse(fen: string, { depth, lines }: Effort = REVIEW): Promise<Eval> {
     const job = this.queue.then(async () => {
       const turn = fen.split(' ')[1] as 'w' | 'b'
       let best: Eval = { cp: 0, pv: [] }
       let second: Score | undefined
+      this.worker.postMessage(`setoption name MultiPV value ${lines}`)
       this.worker.postMessage(`position fen ${fen}`)
-      await this.command('go depth 14 movetime 1000', 'bestmove', (line) => {
+      await this.command(`go depth ${depth} movetime 1000`, 'bestmove', (line) => {
         const info = parseInfo(line, turn)
         if (!info) return
         const { rank, pv, ...score } = info

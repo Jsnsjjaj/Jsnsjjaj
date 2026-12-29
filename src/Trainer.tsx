@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Move } from 'chess.js'
-import { playLine, remark } from './analysis'
+import { gradeMove, playLine, remark } from './analysis'
 import { Board, type Arrow } from './Board'
 import type { Drill } from './course'
 import { analyse } from './engine'
@@ -15,6 +15,7 @@ export function Trainer({ drill, onDone }: { drill: Drill; onDone: (missed: bool
   const [other, setOther] = useState<Move>() // a different move that also solves it
   const [wrong, setWrong] = useState('')
   const [hints, setHints] = useState(0)
+  const [checking, setChecking] = useState('')
   const missed = useRef(false)
 
   const last = other ?? moves[at - 1]
@@ -42,6 +43,7 @@ export function Trainer({ drill, onDone }: { drill: Drill; onDone: (missed: bool
       setWrong('')
       return setOther(m)
     }
+    if (drill.instead) return void judge(m, uci)
     if (mode === 'guided') return setWrong(`${m.san} is a different line. Follow the arrow for this one.`)
     missed.current = true
     if (notes) return setWrong(`${m.san} isn’t the move in this line. ${notes[at]}`)
@@ -53,6 +55,29 @@ export function Trainer({ drill, onDone }: { drill: Drill; onDone: (missed: bool
         setWrong((w) => (w === `${m.san} isn’t it.` && reply ? `${m.san} isn’t it: your opponent has ${reply}.` : w))
       })
       .catch(() => {})
+  }
+
+  /** Positions from real games have many good moves, so ask the engine whether this one is a mistake. */
+  async function judge(m: Move, uci: string) {
+    if (uci === drill.instead) {
+      missed.current = true
+      return setWrong(`${m.san} is what you played in the game. Look for something else.`)
+    }
+    setWrong('')
+    setChecking(m.san)
+    try {
+      const [before, after] = [await analyse(m.before), await analyse(m.after)]
+      const grade = gradeMove(m, before, after)
+      if (!grade || grade === 'inaccuracy') setOther(m)
+      else {
+        missed.current = true
+        const reply = after.pv[0] ? playLine(m.after, [after.pv[0]])[0].san : ''
+        setWrong(`${m.san} isn’t it${reply ? `: your opponent has ${reply}` : ''}.`)
+      }
+    } catch (e) {
+      setWrong((e as Error).message)
+    }
+    setChecking('')
   }
 
   const side = you === 'w' ? 'white' : 'black'
@@ -71,7 +96,7 @@ export function Trainer({ drill, onDone }: { drill: Drill; onDone: (missed: bool
         last={last && last.from + last.to}
         arrows={arrows}
         hint={yourTurn && hints === 2 ? next.from : undefined}
-        onMove={yourTurn && mode !== 'watch' ? play : undefined}
+        onMove={yourTurn && !checking && mode !== 'watch' ? play : undefined}
       />
       <div className="card" aria-live="polite">
         {(at === 0 || (mode === 'solve' && !done)) && <p className="prompt">{drill.prompt}</p>}
@@ -92,6 +117,7 @@ export function Trainer({ drill, onDone }: { drill: Drill; onDone: (missed: bool
             Your move: <strong>{next.san}</strong>. {notes?.[at]}
           </p>
         )}
+        {checking && <p>Checking {checking}…</p>}
         {wrong && <p className="error">{wrong}</p>}
         {yourTurn && mode === 'solve' && hints > 0 && (
           <p className="tip">{hints === 1 ? hint : hints === 2 ? 'Move the highlighted piece.' : `The move is ${next.san}. Play it to continue.`}</p>

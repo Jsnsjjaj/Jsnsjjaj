@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useCheckup } from './checkup'
 import { recentGames, type GameSummary } from './chesscom'
 import { Lessons } from './Lessons'
 import { loadGame } from './analysis'
@@ -15,6 +16,8 @@ export function App() {
   const [pgn, setPgn] = useState('')
   const [game, setGame] = useState<Game | null>(null)
   const [lesson, setLesson] = useState<string | null>(null)
+  const [player, setPlayer] = useState(username) // whose games are loaded
+  const checkup = useCheckup(player)
   const request = useRef(0)
 
   async function load() {
@@ -28,6 +31,8 @@ export function App() {
       const found = await recentGames(name)
       if (id !== request.current) return
       setGames(found)
+      setPlayer(name)
+      checkup.use(name)
       localStorage.setItem(KEY, name)
     } catch (e) {
       if (id === request.current) setError((e as Error).message)
@@ -59,7 +64,7 @@ export function App() {
         </nav>
       </header>
       <main>
-        {tab === 'lesson' && <Lessons open={lesson} onOpen={setLesson} />}
+        {tab === 'lesson' && <Lessons open={lesson} onOpen={setLesson} games={games} checkup={checkup} onFindGames={() => { setGame(null); setTab('games') }} />}
         {tab === 'games' && game && <Review game={game} onBack={() => setGame(null)} onLesson={(id) => { setLesson(id); setTab('lesson') }} />}
         {tab === 'games' && !game && (
           <div className="home">
@@ -74,6 +79,10 @@ export function App() {
             {games?.length === 0 && <p>No recent standard games found for this player.</p>}
             {!!games?.length && (
               <>
+                <div className="card for-you">
+                  <p>{checkup.progress ? `Checking your games: ${checkup.progress.done} of ${checkup.progress.total}` : 'Which mistakes do you repeat? Get lessons picked from all of these games.'}</p>
+                  <button className="primary" onClick={() => { setLesson(null); setTab('lesson') }}>{checkup.reports.length || checkup.progress ? 'See my plan' : 'Make my plan'}</button>
+                </div>
                 <h2>Pick a game to analyze</h2>
                 <ul className="games">
                   {games.map((g) => (

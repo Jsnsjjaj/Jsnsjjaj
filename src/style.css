@@ -101,6 +101,18 @@ tbody td { font-weight: 600; }
 .trainer .card .actions { margin-top: 10px; }
 .trainer .turn { background: #e6f3eb; border-radius: 6px; padding: 8px 10px; }
 .finished { max-width: 520px; }
+h3 { margin: 0 0 4px; font-size: 1.05rem; }
+.plan { max-width: 620px; }
+.plan > .card { margin-top: 0; }
+.plan-intro { margin: 0 0 10px; }
+.advice { list-style: none; padding: 0; margin: 0; }
+.advice .card { margin: 0 0 10px; }
+.advice h3 { display: flex; align-items: center; gap: 6px; }
+.advice h3 small { margin-left: auto; font-weight: 400; color: var(--muted); }
+.advice .focus { border-left: 3px solid var(--accent); padding-left: 10px; }
+.advice .primary, .plan .card > .primary { width: 100%; margin-top: 10px; font-weight: 600; }
+.for-you { display: flex; align-items: center; gap: 12px; }
+.for-you p { flex: 1; margin: 0; }
 @media (max-width: 800px) { .review { grid-template-columns: minmax(0, 1fr); }
   main { padding: 8px 12px; }
   .trainer { grid-template-columns: minmax(0, 1fr); gap: 8px; }
@@ -108,6 +120,8 @@ tbody td { font-weight: 600; }
   h1 { font-size: 1.05rem; white-space: nowrap; }
   nav button { padding: 6px 8px; white-space: nowrap; }
   .card { margin: 8px 0; padding: 8px 12px; }
+  .parts { flex-wrap: nowrap; overflow-x: auto; margin: 6px 0; scrollbar-width: none; }
+  .parts button { flex: none; padding: 4px 9px; font-size: .85rem; }
   .phone-only { display: inline-block; }
   .review:has(.summary):not(.stepping) .play, .review.stepping .panel { display: none; }
 }

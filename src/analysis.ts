@@ -22,8 +22,8 @@ export type ReviewedMove = {
 }
 
 export const NAMES: Record<PieceSymbol, string> = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' }
-const VALUE: Record<PieceSymbol, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 }
-const other = (c: Color): Color => (c === 'w' ? 'b' : 'w')
+export const VALUE: Record<PieceSymbol, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 }
+export const other = (c: Color): Color => (c === 'w' ? 'b' : 'w')
 const signOf = (c: Color) => (c === 'w' ? 1 : -1)
 
 export const isError = (k: Kind) => k === 'inaccuracy' || k === 'mistake' || k === 'miss' || k === 'blunder'
@@ -73,7 +73,7 @@ export function playLine(fen: string, line: string[]): Move[] {
 }
 
 /** Material `color` gains (or loses, if negative) over a sequence of moves. */
-function gain(moves: Move[], color: Color): number {
+export function gain(moves: Move[], color: Color): number {
   return moves.reduce((sum, m) => {
     const v = (m.captured ? VALUE[m.captured] : 0) + (m.promotion ? VALUE[m.promotion] - 1 : 0)
     return sum + (m.color === color ? v : -v)
@@ -81,7 +81,7 @@ function gain(moves: Move[], color: Color): number {
 }
 
 /** Material the side to move wins by starting a chain of captures on one square. */
-function exchange(c: Chess, square: Square): number {
+export function exchange(c: Chess, square: Square): number {
   const takes = c.moves({ verbose: true }).filter((m) => m.to === square && m.captured)
   if (!takes.length) return 0
   const cheapest = takes.reduce((a, b) => (VALUE[b.piece] < VALUE[a.piece] ? b : a))

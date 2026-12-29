@@ -1,6 +1,7 @@
 import type { Color } from 'chess.js'
 import { playLine, remark } from './analysis'
 import { openings, type Variation } from './openingLessons'
+import type { Mistake } from './profile'
 import type { Theme } from './themes'
 
 const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
@@ -21,8 +22,13 @@ export type Drill = {
   hint?: string
   /** Shown once it's finished. */
   done?: string
+  /** From the learner's own game: what they played. Any move that isn't a mistake solves it. */
+  instead?: string
+  /** Identifies that mistake, to remember it's fixed. */
+  key?: string
 }
-export type Part = { name: string; drills: Drill[] }
+/** `own` parts come from the learner's games. They change over time, so they don't count as finished. */
+export type Part = { name: string; drills: Drill[]; own?: boolean }
 export type Course = { id: string; name: string; parts: Part[] }
 
 /** A puzzle as stored: position, moves (the opponent's comes first), rating. */
@@ -33,7 +39,10 @@ const SIDE = { w: 'White', b: 'Black' }
 export const THEME_PARTS = ['Learn', 'Practice', 'Harder', 'Challenge']
 export const OPENING_PARTS = ['Learn', 'From memory']
 
-export function themeCourse(theme: Theme, puzzles: Puzzle[]): Course {
+/** Mistakes to practise in one sitting. */
+const SITTING = 5
+
+export function themeCourse(theme: Theme, puzzles: Puzzle[], mistakes: Mistake[] = []): Course {
   const drill = ([fen, moves]: Puzzle): Drill => {
     const you = fen.split(' ')[1] === 'w' ? 'b' : 'w'
     return { mode: 'solve', fen, line: moves.split(' '), you, prompt: `You’re ${SIDE[you]}. ${theme.task}`, hint: theme.look }
@@ -56,7 +65,25 @@ export function themeCourse(theme: Theme, puzzles: Puzzle[]): Course {
       { name: THEME_PARTS[1], drills: puzzles.slice(4, 9).map(drill) },
       { name: THEME_PARTS[2], drills: puzzles.slice(9, 14).map(drill) },
       { name: THEME_PARTS[3], drills: puzzles.slice(14, 19).map(drill) },
+      // Last in the list so the numbers of the other parts stay the same; shown second.
+      ...(mistakes.length ? [{ name: 'Your games', own: true, drills: mistakes.slice(0, SITTING).map((m) => ownDrill(theme, m)) }] : []),
     ],
+  }
+}
+
+function ownDrill(theme: Theme, m: Mistake): Drill {
+  const you = m.line.length === 2 ? (m.fen.split(' ')[1] === 'w' ? 'b' : 'w') : (m.fen.split(' ')[1] as Color)
+  const from = `From your game against ${m.opponent}, move ${m.move}. You’re ${SIDE[you]}.`
+  return {
+    mode: 'solve',
+    fen: m.fen,
+    line: m.line,
+    you,
+    prompt: m.how === 'missed' ? `${from} You played ${m.played} and missed something better. ${theme.task}` : `${from} You played ${m.played}${m.reply ? `, which allowed ${m.reply}` : ''}. Find something better.`,
+    hint: m.how === 'missed' ? theme.look : 'Before you move, ask what your opponent would like to do next, and stop it.',
+    done: `In the game you played ${m.played}. The engine’s first choice was ${m.best}.`,
+    instead: m.playedUci,
+    key: m.key,
   }
 }
 
@@ -114,5 +141,19 @@ export const loadProgress = (): Progress => {
 export function saveDone(progress: Progress, id: string, part: number): Progress {
   const next = { ...progress, [id]: [...new Set([...(progress[id] ?? []), part])] }
   localStorage.setItem(KEY, JSON.stringify(next))
+  return next
+}
+
+const FIXED = 'fixed-mistakes'
+export const loadFixed = (): string[] => {
+  try {
+    return JSON.parse(localStorage.getItem(FIXED) ?? '[]') as string[]
+  } catch {
+    return []
+  }
+}
+export function saveFixed(fixed: string[], key: string): string[] {
+  const next = [...new Set([...fixed, key])].slice(-400)
+  localStorage.setItem(FIXED, JSON.stringify(next))
   return next
 }
