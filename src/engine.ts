@@ -1,20 +1,25 @@
 import { Chess } from 'chess.js'
 
-/** Engine verdict on a position. Scores are always from White's point of view. */
-export type Eval = {
+/** Scores are always from White's point of view. */
+export type Score = {
   cp?: number
   /** Moves to mate: positive when White mates, negative when Black does. */
   mate?: number
+}
+/** Engine verdict on a position. */
+export type Eval = Score & {
   /** Best line in UCI notation, e.g. ["e2e4", "e7e5"]. Empty when the game is over. */
   pv: string[]
+  /** Score of the second-best move, when there is one. */
+  second?: Score
 }
 
-export function parseInfo(line: string, turn: 'w' | 'b'): Eval | null {
+export function parseInfo(line: string, turn: 'w' | 'b'): (Eval & { rank: number }) | null {
   const m = line.match(/^info .*?\bscore (cp|mate) (-?\d+)\b(?! (?:upper|lower)bound).*? pv (.+)$/)
   if (!m) return null
   const score = Number(m[2]) * (turn === 'w' ? 1 : -1)
-  const pv = m[3].trim().split(/\s+/)
-  return m[1] === 'cp' ? { cp: score, pv } : { mate: score, pv }
+  const rank = Number(line.match(/ multipv (\d+)/)?.[1] ?? 1)
+  return { rank, pv: m[3].trim().split(/\s+/), ...(m[1] === 'cp' ? { cp: score } : { mate: score }) }
 }
 
 /** Score for a finished position, which the engine has no move for. */
@@ -34,7 +39,7 @@ export class Engine {
   constructor() {
     this.failed.catch(() => {})
     this.worker.onerror = () => this.fail(new Error('The chess engine could not start in this browser.'))
-    this.queue = this.command('uci', 'uciok')
+    this.queue = this.command('uci', 'uciok').then(() => this.worker.postMessage('setoption name MultiPV value 2'))
   }
 
   /** Send a command and collect output until a line starts with `until`. */
@@ -54,12 +59,17 @@ export class Engine {
   analyse(fen: string): Promise<Eval> {
     const job = this.queue.then(async () => {
       const turn = fen.split(' ')[1] as 'w' | 'b'
-      let last: Eval = { cp: 0, pv: [] }
+      let best: Eval = { cp: 0, pv: [] }
+      let second: Score | undefined
       this.worker.postMessage(`position fen ${fen}`)
       await this.command('go depth 14 movetime 1000', 'bestmove', (line) => {
-        last = parseInfo(line, turn) ?? last
+        const info = parseInfo(line, turn)
+        if (!info) return
+        const { rank, pv, ...score } = info
+        if (rank === 1) best = { ...score, pv }
+        else second = score
       })
-      return last
+      return { ...best, second }
     })
     this.queue = job.catch(() => {})
     return job

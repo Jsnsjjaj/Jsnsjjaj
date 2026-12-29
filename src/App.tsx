@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { recentGames, type GameSummary } from './chesscom'
 import { Lesson } from './Lesson'
-import { loadMoves } from './analysis'
+import { loadGame } from './analysis'
 import { Review, type Game } from './Review'
 
 const KEY = 'chesscom-username'
@@ -35,22 +35,17 @@ export function App() {
   }
   useEffect(() => void load(), []) // a remembered player sees their games straight away
 
-  function open(text: string, side: 'white' | 'black', title: string) {
+  function open(pgn: string, side?: 'white' | 'black') {
     setError('')
     try {
-      const moves = loadMoves(text)
-      if (!moves.length) throw new Error('empty')
-      setGame({ moves, side, title })
+      const loaded = loadGame(pgn)
+      if (!loaded.moves.length) throw new Error('empty')
+      const isMe = loaded.black.toLowerCase() === username.trim().toLowerCase()
+      setGame({ ...loaded, side: side ?? (isMe ? 'black' : 'white') })
+      window.scrollTo(0, 0)
     } catch {
       setError('That game could not be read. Paste the full PGN, including the moves.')
     }
-  }
-
-  function openPasted() {
-    const tag = (name: string) => pgn.match(new RegExp(`\\[${name} "([^"]*)"\\]`))?.[1]
-    const [white, black] = [tag('White') ?? 'White', tag('Black') ?? 'Black']
-    const side = black.toLowerCase() === username.trim().toLowerCase() ? 'black' : 'white'
-    open(pgn, side, `${white} vs ${black}`)
   }
 
   return (
@@ -82,7 +77,7 @@ export function App() {
                 <ul className="games">
                   {games.map((g) => (
                     <li key={g.url}>
-                      <button onClick={() => open(g.pgn, g.side, `vs ${g.opponent} (${g.result.toLowerCase()})`)}>
+                      <button onClick={() => open(g.pgn, g.side)}>
                         <span className={`result ${g.result}`}>{g.result}</span>
                         <span className="grow">vs {g.opponent} ({g.opponentRating})</span>
                         <span className="muted">{g.timeClass}, {g.date.toLocaleDateString()}</span>
@@ -96,7 +91,7 @@ export function App() {
               <summary>Game missing? Paste it instead</summary>
               <p className="muted">New games can take a while to appear. On Chess.com, open the game, choose Share, and copy the PGN.</p>
               <textarea rows={7} value={pgn} onChange={(e) => setPgn(e.target.value)} aria-label="Game PGN" />
-              <button onClick={openPasted} disabled={!pgn.trim()}>Analyze</button>
+              <button onClick={() => open(pgn)} disabled={!pgn.trim()}>Analyze</button>
             </details>
           </div>
         )}

@@ -27,9 +27,7 @@ export function Lesson() {
         <p>{lesson.outro}</p>
       </section>
     <div className="review">
-      <div className="board">
-        <Board fen={state.fen ?? ex.fen} side={ex.fen.split(' ')[1] === 'w' ? 'white' : 'black'} onMove={state.solved ? undefined : answer} />
-      </div>
+      <Board fen={state.fen ?? ex.fen} side={ex.fen.split(' ')[1] === 'w' ? 'white' : 'black'} onMove={state.solved ? undefined : answer} />
       <div className="panel">
         <div className="card" aria-live="polite">
           <strong>Exercise {i + 1} of {exercises.length}</strong>
