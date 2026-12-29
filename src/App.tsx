@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { recentGames, type GameSummary } from './chesscom'
 import { Lesson } from './Lesson'
-import { loadMoves } from './review'
+import { loadMoves } from './analysis'
 import { Review, type Game } from './Review'
 
 const KEY = 'chesscom-username'

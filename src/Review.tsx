@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { type Move } from 'chess.js'
 import { Board } from './Board'
 import { Engine } from './engine'
-import { gradeMove, playLine, reviewMove, type ReviewedMove } from './review'
+import { gradeMove, playLine, reviewMove, type ReviewedMove } from './analysis'
 
 export type Game = { moves: Move[]; side: 'white' | 'black'; title: string }
 

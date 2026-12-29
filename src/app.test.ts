@@ -2,8 +2,8 @@ import { Chess } from 'chess.js'
 import { expect, test } from 'vitest'
 import { toSummary, type ApiGame } from './chesscom'
 import { parseInfo } from './engine'
-import { exercises } from './lesson'
-import { loadMoves, reviewMove } from './review'
+import { exercises } from './exercises'
+import { loadMoves, reviewMove } from './analysis'
 
 const last = (pgn: string) => loadMoves(pgn).at(-1)!
 

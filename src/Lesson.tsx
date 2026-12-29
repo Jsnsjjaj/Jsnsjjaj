@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Board } from './Board'
-import { exercises, hangingLesson as lesson } from './lesson'
-import { playLine } from './review'
+import { exercises, hangingLesson as lesson } from './exercises'
+import { playLine } from './analysis'
 
 export function Lesson() {
   const [i, setI] = useState(0)
