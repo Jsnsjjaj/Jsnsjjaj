@@ -45,7 +45,7 @@ async function get<T>(url: string): Promise<T> {
     // no-cache: check for new games instead of reusing the browser's old copy
     res = await fetch(url, { cache: 'no-cache' })
   } catch {
-    throw new Error("Couldn't reach Chess.com. Check your connection and try again.")
+    throw new Error("Couldn't get your games from Chess.com. Try again in a minute, or paste a game below.")
   }
   if (res.status === 404) throw new Error("Chess.com doesn't have a player with that username.")
   if (res.status === 429) throw new Error('Chess.com is busy. Wait a minute and try again.')
