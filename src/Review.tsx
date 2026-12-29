@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { type Move } from 'chess.js'
 import { Board } from './Board'
 import { Engine } from './engine'
@@ -41,6 +41,10 @@ export function Review({ game, onBack, onLesson }: { game: Game; onBack: () => v
       cancelled = true
     }
   }, [moves])
+
+  const boardRef = useRef<HTMLDivElement>(null)
+  // On phones the buttons sit below the board, so bring it back into view when it's needed.
+  const showBoard = () => boardRef.current?.scrollIntoView({ block: 'nearest' })
 
   const go = (n: number) => {
     setRetry(null)
@@ -94,7 +98,7 @@ export function Review({ game, onBack, onLesson }: { game: Game; onBack: () => v
   return (
     <div className="review">
       <div>
-        <div className="board-row">
+        <div className="board-row" ref={boardRef}>
           <div className="evalbar" role="img" aria-label={`White’s winning chances: ${Math.round(win)}%`}>
             <div style={{ height: `${side === 'white' ? 100 - win : win}%`, background: side === 'white' ? '#333c44' : '#fff' }} />
             <div style={{ flex: 1, background: side === 'white' ? '#fff' : '#333c44' }} />
@@ -115,6 +119,35 @@ export function Review({ game, onBack, onLesson }: { game: Game; onBack: () => v
           <button onClick={() => go(moves.length)} aria-label="End">⏭</button>
           <button onClick={() => setSide(side === 'white' ? 'black' : 'white')}>Switch side</button>
         </div>
+
+        {current?.grade && (
+          <div className={`card ${current.grade}`} aria-live="polite">
+            <strong>
+              {current.san}: {current.grade}
+            </strong>
+            {!isMine && <p>Your opponent’s error.</p>}
+            {isMine && !retry && (
+              <>
+                <p>{current.why}</p>
+                <p>
+                  <button onClick={() => { setRetry({ status: 'trying', fen: current.fenBefore, text: 'Find a better move on the board.' }); showBoard() }}>
+                    Find a better move
+                  </button>{' '}
+                  <button onClick={() => setRetry({ status: 'right', fen: playLine(current.fenBefore, [current.best!])[0].after, text: `The best move was ${current.bestSan}.` })}>
+                    Show me
+                  </button>
+                </p>
+              </>
+            )}
+            {retry && (
+              <>
+                <p>{retry.text}</p>
+                <button onClick={() => setRetry(null)}>Back to the game</button>
+              </>
+            )}
+          </div>
+        )}
+
       </div>
 
       <div className="panel">
@@ -133,7 +166,7 @@ export function Review({ game, onBack, onLesson }: { game: Game; onBack: () => v
           <span className="mistake">{count('mistake', 'mistake', 'mistakes')}</span>
           <span className="inaccuracy">{count('inaccuracy', 'inaccuracy', 'inaccuracies')}</span>
         </p>
-        {next && next.ply !== ply && <button className="primary" onClick={() => go(next.ply)}>{ply === 0 ? 'Show my first mistake' : 'Next mistake'}</button>}
+        {next && next.ply !== ply && <button className="primary" onClick={() => { go(next.ply); showBoard() }}>{ply === 0 ? 'Show my first mistake' : 'Next mistake'}</button>}
         {done && !myErrors.length && <p>No mistakes found. Well played!</p>}
         {hanging > 0 && (
           <p className="tip">
@@ -142,41 +175,13 @@ export function Review({ game, onBack, onLesson }: { game: Game; onBack: () => v
           </p>
         )}
 
-        {current?.grade && (
-          <div className={`card ${current.grade}`} aria-live="polite">
-            <strong>
-              {current.san}: {current.grade}
-            </strong>
-            {!isMine && <p>Your opponent’s error.</p>}
-            {isMine && !retry && (
-              <>
-                <p>{current.why}</p>
-                <p>
-                  <button onClick={() => setRetry({ status: 'trying', fen: current.fenBefore, text: 'Find a better move on the board.' })}>
-                    Find a better move
-                  </button>{' '}
-                  <button onClick={() => setRetry({ status: 'right', fen: playLine(current.fenBefore, [current.best!])[0].after, text: `The best move was ${current.bestSan}.` })}>
-                    Show me
-                  </button>
-                </p>
-              </>
-            )}
-            {retry && (
-              <>
-                <p>{retry.text}</p>
-                <button onClick={() => setRetry(null)}>Back to the game</button>
-              </>
-            )}
-          </div>
-        )}
-
         <ol className="moves">
           {moves.map((m, i) => {
             const grade = reviewed[i]?.grade
             return (
               <li key={i}>
                 {(m.color === 'w' || i === 0) && <span className="num">{m.before.split(' ')[5]}{m.color === 'w' ? '.' : '…'}</span>}
-                <button className={`${grade ?? ''} ${ply === i + 1 ? 'on' : ''}`} onClick={() => go(i + 1)}>
+                <button className={`${grade ?? ''} ${ply === i + 1 ? 'on' : ''}`} onClick={() => { go(i + 1); showBoard() }}>
                   {m.san}
                   {grade && MARK[grade]}
                 </button>
