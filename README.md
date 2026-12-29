@@ -7,7 +7,7 @@ A free web app that reviews your Chess.com games, explains your mistakes, and te
 - Every move gets a grade, shown on the piece's corner, and a short comment.
 - A summary shows both players' accuracy, a graph of the game, and how each phase went.
 - Retry your mistakes, see the best move, or play out what could have happened.
-- Lessons in small parts: 13 openings with 39 lines and gambits to learn move by move, and 53 themes from mate in 1 to rook endings.
+- Lessons in small parts: 15 openings with 39 lines, 19 of them gambits, to learn move by move, and 53 themes from mate in 1 to rook endings.
 
 ## Run it
 
