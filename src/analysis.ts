@@ -61,7 +61,9 @@ export function gradeMove(m: Move, before: Eval, after: Eval): Grade | undefined
   const mateAfter = (after.mate ?? 0) * sign
   if (mateAfter < 0 && mateAfter >= -3 && mateBefore >= 0) return 'mistake'
   if (mateBefore > 0 && mateBefore <= 3 && mateAfter <= 0) return 'mistake'
-  if (before.cp !== undefined && after.cp !== undefined && (before.cp - after.cp) * sign >= 300) return 'inaccuracy'
+  // Past 10 pawns the engine's score swings wildly without meaning anything, so ignore differences there.
+  const cap = (cp: number) => Math.max(-1000, Math.min(1000, cp))
+  if (before.cp !== undefined && after.cp !== undefined && (cap(before.cp) - cap(after.cp)) * sign >= 300) return 'inaccuracy'
 }
 
 /** Play UCI moves from a position. */

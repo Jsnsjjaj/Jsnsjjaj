@@ -103,3 +103,9 @@ test('accuracy is high for steady play and drops with blunders', () => {
   expect(accuracy(play([20, 20, 20, 20, 20]), 'b')).toBeGreaterThan(99)
   expect(accuracy(play([20, 20, 20, 20, 600]), 'b')).toBeLessThan(70)
 })
+
+test('score swings in a completely decided game are not errors', () => {
+  const kind = (from: number, to: number) => reviewMove(last('1. e4 e5 2. Nf3'), { cp: from, pv: ['b1c3'] }, { cp: to, pv: ['b8c6'] }).kind
+  expect(kind(-1200, -6300)).toBe('excellent')
+  expect(kind(900, 550)).toBe('inaccuracy')
+})
