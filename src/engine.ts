@@ -30,7 +30,18 @@ export function terminalEval(fen: string): { win: number; pv: string[] } | null 
   return null
 }
 
-export class Engine {
+let shared: Engine | undefined
+/** One engine for the whole app. After a failure, the next call starts a fresh one. */
+export async function analyse(fen: string): Promise<Eval> {
+  try {
+    return await (shared ??= new Engine()).analyse(fen)
+  } catch (e) {
+    shared = undefined
+    throw e
+  }
+}
+
+class Engine {
   private worker = new Worker(`${import.meta.env.BASE_URL}engine/stockfish-19-lite-single.js`)
   private queue: Promise<unknown>
   private fail!: (e: Error) => void

@@ -2,14 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import type { Move } from 'chess.js'
 import { bookMoves, comment, formatEval, gradeMove, isError, playLine, reviewMove, type Kind, type ReviewedMove } from './analysis'
 import { Board, type Arrow } from './Board'
-import { Engine } from './engine'
+import { analyse } from './engine'
 import { Badge, isNotable, KINDS } from './kinds'
 import { Summary } from './Summary'
 
 export type Game = { moves: Move[]; white: string; black: string; side: 'white' | 'black' }
-
-let engine: Engine | undefined
-const getEngine = () => (engine ??= new Engine())
 
 /** Something other than the game itself on the board: a retry, the best move, or a line being played out. */
 type Detour = { mode: 'trying' | 'checking' | 'wrong' | 'result' | 'line'; fen: string; text: string; last?: string; kind?: Kind; queue?: Move[] }
@@ -17,7 +14,7 @@ type Detour = { mode: 'trying' | 'checking' | 'wrong' | 'result' | 'line'; fen: 
 const GREEN = '#2f9e5b'
 const ORANGE = '#e08a1e'
 
-export function Review({ game, onBack, onLesson }: { game: Game; onBack: () => void; onLesson: () => void }) {
+export function Review({ game, onBack, onLesson }: { game: Game; onBack: () => void; onLesson: (id: string) => void }) {
   const { moves } = game
   const [side, setSide] = useState(game.side)
   const [reviewed, setReviewed] = useState<ReviewedMove[]>([])
@@ -33,17 +30,16 @@ export function Review({ game, onBack, onLesson }: { game: Game; onBack: () => v
       const openings = moves[0].before.startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w') ? (await import('./openings.json')).default : {}
       const book = bookMoves(moves, openings)
       const results: ReviewedMove[] = []
-      let before = await getEngine().analyse(moves[0].before)
+      let before = await analyse(moves[0].before)
       for (const [i, m] of moves.entries()) {
         if (cancelled) return
-        const after = await getEngine().analyse(m.after)
+        const after = await analyse(m.after)
         results.push(reviewMove(m, before, after, moves[i - 1], book[i]))
         if (!cancelled) setReviewed([...results])
         before = after
       }
     }
     run().catch((e: Error) => {
-      engine = undefined // start a fresh engine next time
       if (!cancelled) setError(e.message)
     })
     return () => {
@@ -116,7 +112,7 @@ export function Review({ game, onBack, onLesson }: { game: Game; onBack: () => v
     let result: Detour
     try {
       // Other moves can be just as good, so grade the move instead of demanding the engine's favourite.
-      const bad = gradeMove(m, before, await getEngine().analyse(m.after))
+      const bad = gradeMove(m, before, await analyse(m.after))
       result = bad
         ? { mode: 'wrong', fen: m.before, text: `${m.san} isn’t it. Try again.` }
         : { mode: 'result', fen: m.after, last: uci, kind: 'good', text: `${m.san} is a good move too. The engine’s first choice was ${bestSan}.` }

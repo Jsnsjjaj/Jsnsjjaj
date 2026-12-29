@@ -1,10 +1,12 @@
-import { Chess } from 'chess.js'
 import { expect, test } from 'vitest'
 import { toSummary, type ApiGame } from './chesscom'
 import { parseInfo } from './engine'
-import { exercises } from './exercises'
+import { openings as openingLessons } from './openingLessons'
+import { themes } from './themes'
+import { themeCourse, openingCourse, type Puzzle } from './course'
+import puzzleData from './puzzles.json'
 import openings from './openings.json'
-import { accuracy, bookMoves, comment, loadGame, reviewMove } from './analysis'
+import { accuracy, bookMoves, comment, loadGame, playLine, reviewMove } from './analysis'
 
 const last = (pgn: string) => loadGame(pgn).moves.at(-1)!
 const why = (r: ReturnType<typeof reviewMove>) => comment(r, true).text
@@ -51,8 +53,31 @@ test('Chess.com games are read from the player’s side', () => {
   expect(toSummary({ ...g, rules: 'chess960' }, 'me')).toBeNull()
 })
 
-test('every lesson answer is a legal move', () => {
-  for (const ex of exercises) for (const a of ex.answers) expect(() => new Chess(ex.fen).move(a)).not.toThrow()
+test('every opening line is legal and its first moves are real theory', () => {
+  for (const o of openingLessons)
+    for (const v of o.variations) {
+      const { moves } = loadGame(v.moves.map((m) => m.san).join(' '))
+      expect(moves).toHaveLength(v.moves.length)
+      expect(bookMoves(moves, openings).length, v.id).toBeGreaterThanOrEqual(3)
+      expect(v.moves.every((m) => m.note.length > 5), v.id).toBe(true)
+      expect(openingCourse(v, o.name).parts).toHaveLength(2)
+    }
+})
+
+test('every theme has a full set of legal puzzles that end on the learner’s move', () => {
+  const puzzles = puzzleData as unknown as Record<string, Puzzle[]>
+  expect(new Set(themes.map((t) => t.id)).size).toBe(themes.length)
+  for (const t of themes) {
+    expect(puzzles[t.id]?.length, t.id).toBe(19)
+    for (const part of themeCourse(t, puzzles[t.id]).parts)
+      for (const d of part.drills) {
+        const moves = playLine(d.fen, d.line)
+        expect(moves.at(-1)!.color, t.id).toBe(d.you)
+        if (/mate/i.test(t.id)) expect(moves.at(-1)!.san, `${t.id} ${d.fen}`).toMatch(/#$/)
+        const n = t.id.match(/^mateIn(\d)$/)?.[1]
+        if (n) expect(moves.filter((m) => m.color === d.you)).toHaveLength(Number(n))
+      }
+  }
 })
 
 test('walking into a short mate is flagged even in a lost position', () => {

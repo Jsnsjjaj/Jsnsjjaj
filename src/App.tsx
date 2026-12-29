@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { recentGames, type GameSummary } from './chesscom'
-import { Lesson } from './Lesson'
+import { Lessons } from './Lessons'
 import { loadGame } from './analysis'
 import { Review, type Game } from './Review'
 
@@ -14,6 +14,7 @@ export function App() {
   const [error, setError] = useState('')
   const [pgn, setPgn] = useState('')
   const [game, setGame] = useState<Game | null>(null)
+  const [lesson, setLesson] = useState<string | null>(null)
   const request = useRef(0)
 
   async function load() {
@@ -54,12 +55,12 @@ export function App() {
         <h1>♞ Chess Coach</h1>
         <nav>
           <button className={tab === 'games' ? 'on' : ''} onClick={() => setTab('games')}>My games</button>
-          <button className={tab === 'lesson' ? 'on' : ''} onClick={() => setTab('lesson')}>Lesson</button>
+          <button className={tab === 'lesson' ? 'on' : ''} onClick={() => { setTab('lesson'); if (tab === 'lesson') setLesson(null) }}>Lessons</button>
         </nav>
       </header>
       <main>
-        {tab === 'lesson' && <Lesson />}
-        {tab === 'games' && game && <Review game={game} onBack={() => setGame(null)} onLesson={() => setTab('lesson')} />}
+        {tab === 'lesson' && <Lessons open={lesson} onOpen={setLesson} />}
+        {tab === 'games' && game && <Review game={game} onBack={() => setGame(null)} onLesson={(id) => { setLesson(id); setTab('lesson') }} />}
         {tab === 'games' && !game && (
           <div className="home">
             <form onSubmit={(e) => { e.preventDefault(); void load() }}>

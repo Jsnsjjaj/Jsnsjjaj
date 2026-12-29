@@ -11,17 +11,23 @@ type Props = {
   total: number
   ply: number
   onPick: (ply: number) => void
-  onLesson: () => void
+  onLesson: (id: string) => void
 }
 
 const PHASES: Phase[] = ['Opening', 'Middlegame', 'Endgame']
+const LESSONS = [
+  { theme: 'hanging', id: 'hangingPiece', label: 'a loose piece' },
+  { theme: 'mate', id: 'mateIn1', label: 'a checkmate' },
+  { theme: 'fork', id: 'fork', label: 'a fork' },
+]
 const show = (n: number | undefined) => (n === undefined ? '–' : n.toFixed(1))
 
 export function Summary({ white, black, side, reviewed, total, ply, onPick, onLesson }: Props) {
   const done = reviewed.length === total
   const mine = side === 'white' ? 'w' : 'b'
   const errors = reviewed.filter((r) => isError(r.kind) && r.move.color === mine)
-  const hanging = errors.filter((r) => r.theme === 'hanging').length
+  // Suggest the lesson for the reader's most common kind of error.
+  const topic = LESSONS.map((l) => ({ ...l, n: errors.filter((r) => r.theme === l.theme).length })).sort((a, b) => b.n - a.n)[0]
   const drop = (r: ReviewedMove) => Math.abs(r.winBefore - r.win)
   const worst = errors.length ? errors.reduce((a, b) => (drop(b) > drop(a) ? b : a)) : undefined
   const opening = reviewed.findLast((r) => r.opening)?.opening
@@ -78,9 +84,9 @@ export function Summary({ white, black, side, reviewed, total, ply, onPick, onLe
           </tbody>
         )}
       </table>
-      {hanging > 0 && (
+      {topic.n > 0 && (
         <p className="tip">
-          Errors involving a loose piece: {hanging} of {errors.length}. <button className="link" onClick={onLesson}>Take the hanging pieces lesson</button>
+          Errors involving {topic.label}: {topic.n} of {errors.length}. <button className="link" onClick={() => onLesson(topic.id)}>Practice this</button>
         </p>
       )}
     </div>

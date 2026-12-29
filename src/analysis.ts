@@ -278,6 +278,14 @@ export function comment(r: ReviewedMove, mine: boolean): { text: string; targets
   return say(kind === 'excellent' ? `Practically as good as the engine’s first choice, ${r.bestSan}.` : `A solid move, though ${r.bestSan} was a little better.`)
 }
 
+/** A short remark on a good move in a lesson. */
+export function remark(m: Move, previous?: Move): string {
+  if (m.san.endsWith('#')) return 'Checkmate!'
+  if (new Chess(m.before).moves().length === 1) return 'The only legal move.'
+  if (isSacrifice(m)) return `Gives up the ${NAMES[m.piece]} on purpose, for something bigger.`
+  return describe(m, previous)?.text ?? ''
+}
+
 /** What a sound move does, using only facts that can be checked on the board. */
 function describe(m: Move, previous?: Move): { text: string; targets: Target[] } | undefined {
   const before = new Chess(m.before)

@@ -13,11 +13,13 @@ type Props = {
   last?: string
   kind?: Kind
   arrows?: Arrow[]
+  /** A square to point out as a hint. */
+  hint?: string
   /** When set, the side to move can play by dragging or by tapping two squares. */
   onMove?: (uci: string) => void
 }
 
-export function Board({ fen, side, last, kind, arrows = [], onMove }: Props) {
+export function Board({ fen, side, last, kind, arrows = [], hint, onMove }: Props) {
   const [from, setFrom] = useState<string | null>(null)
   useEffect(() => setFrom(null), [fen, onMove === undefined])
 
@@ -35,6 +37,7 @@ export function Board({ fen, side, last, kind, arrows = [], onMove }: Props) {
   const styles: Record<string, React.CSSProperties> = {}
   if (last) for (const s of [last.slice(0, 2), last.slice(2, 4)]) styles[s] = { background: kind ? `${KINDS[kind].color}99` : 'rgba(240, 200, 60, .45)' }
   if (chess.inCheck()) styles[chess.findPiece({ type: 'k', color: chess.turn() })[0]] = { background: 'rgba(200, 40, 30, .6)' }
+  if (hint) styles[hint] = { boxShadow: 'inset 0 0 0 5px #2f9e5b' }
   if (from) styles[from] = { background: 'rgba(60, 140, 220, .5)' }
   for (const s of targets) styles[s] = { boxShadow: 'inset 0 0 0 4px rgba(60, 140, 220, .6)' }
 

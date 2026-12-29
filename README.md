@@ -7,7 +7,7 @@ A free web app that reviews your Chess.com games, explains your mistakes, and te
 - Every move gets a grade, shown on the piece's corner, and a short comment.
 - A summary shows both players' accuracy, a graph of the game, and how each phase went.
 - Retry your mistakes, see the best move, or play out what could have happened.
-- A short lesson with exercises covers hanging pieces.
+- Lessons in small parts: 13 openings with 39 lines and gambits to learn move by move, and 53 themes from mate in 1 to rook endings.
 
 ## Run it
 
@@ -34,6 +34,10 @@ Moves are compared with Stockfish's first choice by how much they lower the winn
 | Miss | A win was there to take, but the move didn't lose the game |
 
 Chess.com's exact method isn't public, so grades and accuracy can differ from theirs.
+
+## Lessons
+
+Opening lines and their notes are in `src/openingLessons.ts`, and theme explanations are in `src/themes.ts`. The puzzles in `src/puzzles.json` are picked by `scripts/build-puzzles.mjs` from the public-domain [Lichess puzzle database](https://database.lichess.org/#puzzles). After adding a theme, run the script again.
 
 ## License
 
